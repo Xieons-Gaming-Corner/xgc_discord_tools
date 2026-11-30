@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Emoji Library | XGC Discord Tools</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#1e1f22;color:#dbdee1}
+main{max-width:960px;margin:0 auto;padding:24px}
+h1{color:#fff;margin:8px 0}
+a{color:#00a8fc;text-decoration:none}
+#q{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:8px;border:1px solid #3f4147;background:#2b2d31;color:#fff;font-size:1rem;margin:12px 0}
+#q:focus{outline:none;border-color:#5865f2}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.chip{background:#2b2d31;border:1px solid #3f4147;color:#dbdee1;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.9rem}
+.chip.on{background:#5865f2;border-color:#5865f2;color:#fff}
+#count{color:#949ba4;font-size:.9rem;margin:8px 0}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.item{background:#2b2d31;border:1px solid #3f4147;border-radius:8px;padding:10px;text-align:center;cursor:pointer}
+.item:hover{border-color:#5865f2}
+.item img{width:48px;height:48px;object-fit:contain}
+.item .n{color:#fff;font-size:.85rem;margin-top:6px;word-break:break-word}
+.item .t{color:#949ba4;font-size:.7rem;margin-top:4px;word-break:break-all}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#5865f2;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+footer{margin-top:32px;color:#949ba4;font-size:.9rem}
+</style></head>
+<body><main>
+<a href='../'>&larr; All tools</a>
+<h1>Emoji Library</h1>
+<p>Search Xieon's Gaming Corner emojis. Click one to copy its tag, then paste it into Discord or your bot code.</p>
+<input id='q' type='search' placeholder='Search by name, category, or ID...' autofocus>
+<div id='chips'></div>
+<div id='count'></div>
+<div id='grid'></div>
+<div id='toast'></div>
+<footer>Join the community: <a href='https://discord.gg/Xieon'>discord.gg/Xieon</a></footer>
+</main>
+<script>
+const CATS=[['all','All'],['types','Types'],['marks','Marks'],['stones','Mega Stones'],['eevee','Eeveelutions'],['balls','Poke Balls'],['relics','Relics'],['other','Other']];
+const TYPES=new Set(['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy','stellar','wind','mystery tera']);
+const EEVEE=new Set(['eevee','vaporeon','jolteon','flareon','espeon','umbreon','leafeon','glaceon','sylveon','fluffy']);
+function cat(key,name){
+  const k=key.toLowerCase(),n=name.toLowerCase();
+  if(TYPES.has(k))return 'types';
+  if(EEVEE.has(k))return 'eevee';
+  if(k.startsWith('ball_'))return 'balls';
+  if(k.startsWith('relic_'))return 'relics';
+  if(k.startsWith('mark')||n.includes('mark')||n.includes('hundo'))return 'marks';
+  if(n.includes('_za_sprite')||n.includes('stone')||n.includes('cube')||n==='baxcalibrite')return 'stones';
+  return 'other';
+}
+const $=id=>document.getElementById(id);
+let items=[],active='all';
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),1400)}
+function copy(text){
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(()=>toast('Copied '+text),()=>fallback(text))}else fallback(text);
+}
+function fallback(text){const a=document.createElement('textarea');a.value=text;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied '+text)}catch(e){toast('Copy failed')}a.remove()}
+function chips(){
+  const box=$('chips');box.textContent='';
+  CATS.forEach(([id,label])=>{
+    if(id==='other'&&!items.some(i=>i.cat==='other'))return;
+    const n=id==='all'?items.length:items.filter(i=>i.cat===id).length;
+    const b=document.createElement('button');b.className='chip'+(id===active?' on':'');b.textContent=label+' ('+n+')';
+    b.onclick=()=>{active=id;chips();render()};box.appendChild(b);
+  });
+}
+function render(){
+  const words=$('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const list=items.filter(i=>(active==='all'||i.cat===active)&&words.every(w=>i.hay.includes(w)));
+  $('count').textContent=list.length+' of '+items.length+' emojis';
+  const g=$('grid');g.textContent='';
+  list.forEach(i=>{
+    const d=document.createElement('div');d.className='item';d.title='Click to copy';
+    const im=document.createElement('img');im.loading='lazy';im.alt=i.name;im.src='https://cdn.discordapp.com/emojis/'+i.id+'.'+(i.anim?'gif':'png')+'?size=96';im.onerror=()=>{im.style.visibility='hidden'};
+    const n=document.createElement('div');n.className='n';n.textContent=i.key;
+    const t=document.createElement('div');t.className='t';t.textContent=i.tag;
+    d.append(im,n,t);d.onclick=()=>copy(i.tag);g.appendChild(d);
+  });
+}
+fetch('emoji_library.json').then(r=>r.json()).then(d=>{
+  items=Object.entries(d).map(([key,tag])=>{
+    const m=/^<(a?):([^:]+):(\d+)>$/.exec(tag);
+    if(!m)return null;
+    const c=cat(key,m[2]);
+    return {key,tag,name:m[2],id:m[3],anim:!!m[1],cat:c,hay:(key+' '+m[2]+' '+m[3]+' '+c).toLowerCase().replace(/_/g,' ')};
+  }).filter(Boolean);
+  chips();render();
+}).catch(()=>{$('count').textContent='Could not load emoji_library.json'});
+$('q').addEventListener('input',render);
+</script></body></html>
