@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Discord Timestamp Generator</title>
-<style>body{margin:0;font-family:system-ui,sans-serif;background:#1e1f22;color:#dbdee1}main{max-width:640px;margin:0 auto;padding:24px}h1{color:#fff}a{color:#00a8fc}label{display:block;margin:14px 0 4px;font-weight:600}input,select,button{width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #3f4147;background:#2b2d31;color:#dbdee1;font-size:1rem}button{background:#5865f2;border:0;color:#fff;cursor:pointer}button:hover{background:#4752c4}.row{display:flex;gap:8px;align-items:center}.row button{width:auto;white-space:nowrap}code{font-family:Consolas,monospace}.card{background:#2b2d31;border-radius:8px;padding:12px;margin-top:10px}.card small{color:#949ba4;display:block;margin-top:6px}</style></head>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#1e1f22;color:#dbdee1}main{max-width:640px;margin:0 auto;padding:24px}h1{color:#fff}a{color:#00a8fc}label{display:block;margin:14px 0 4px;font-weight:600}input,select,button{width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #3f4147;background:#2b2d31;color:#dbdee1;font-size:1rem}button{background:#5865f2;border:0;color:#fff;cursor:pointer}button:hover{background:#4752c4}button.zb{background:#2b2d31;border:1px solid #3f4147}button.zb:hover{border-color:#5865f2}button.zb.on{background:#5865f2;border-color:#5865f2}.row{display:flex;gap:8px;align-items:center}.row button{width:auto;white-space:nowrap}code{font-family:Consolas,monospace}.card{background:#2b2d31;border-radius:8px;padding:12px;margin-top:10px}.card small{color:#949ba4;display:block;margin-top:6px}</style></head>
 <body><main><p><a href='../'>&larr; Back to tools</a></p><h1>Timestamp Generator</h1>
-<label>Timezone of the time you enter</label><select id='tz'></select>
+<label>Timezone of the time you enter</label>
+<div class='row' id='zones' style='flex-wrap:wrap;margin-bottom:8px'></div>
+<select id='tz'></select>
 <label>Date and time</label><input type='datetime-local' id='dt'>
 <div class='row' style='margin-top:8px'><button id='now' type='button'>Now</button><button type='button' data-add='900000'>+15m</button><button type='button' data-add='3600000'>+1h</button><button type='button' data-add='86400000'>+1d</button></div>
 <p>Unix time: <code id='unix'></code></p><div id='out'></div></main>
@@ -10,15 +12,19 @@
 const tzSel=document.getElementById('tz'),dt=document.getElementById('dt'),out=document.getElementById('out'),unixEl=document.getElementById('unix');
 const zones=Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone'):[];
 const local=Intl.DateTimeFormat().resolvedOptions().timeZone;
-['UTC',...zones].forEach(z=>{const o=document.createElement('option');o.value=o.textContent=z;tzSel.appendChild(o)});
-tzSel.value=zones.includes(local)?local:'UTC';
+[...new Set(['UTC','Etc/GMT',local,...zones])].forEach(z=>{const o=document.createElement('option');o.value=o.textContent=z;tzSel.appendChild(o)});
+tzSel.value=local;
+const quick=[['My time',local],['New York','America/New_York'],['London','Europe/London'],['Tokyo','Asia/Tokyo'],['GMT','Etc/GMT'],['UTC','UTC']];
+function abbr(tz){if(tz==='UTC')return 'UTC';if(tz==='Etc/GMT')return 'GMT';if(tz==='Asia/Tokyo')return 'JST';const loc=tz==='Europe/London'?'en-GB':'en-US';return new Intl.DateTimeFormat(loc,{timeZone:tz,timeZoneName:'short'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName').value}
+const zb=document.getElementById('zones');
+quick.forEach(([name,tz])=>{const b=document.createElement('button');b.type='button';b.className='zb';b.dataset.tz=tz;b.textContent=name===abbr(tz)?name:`${name} (${abbr(tz)})`;b.onclick=()=>{tzSel.value=tz;render()};zb.appendChild(b)});
 function parts(ms,tz){const p={};new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms)).forEach(x=>p[x.type]=x.value);return p}
 function offset(ms,tz){const p=parts(ms,tz);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-Math.floor(ms/1000)*1000}
 function toEpoch(v,tz){const m=v.match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+)/);if(!m)return null;const base=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]);let g=base-offset(base,tz);g=base-offset(g,tz);return Math.floor(g/1000)}
 function setFromEpoch(ms){const p=parts(ms,tzSel.value);dt.value=`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;render()}
 const styles={t:{timeStyle:'short'},T:{timeStyle:'medium'},d:{dateStyle:'short'},D:{dateStyle:'long'},f:{dateStyle:'long',timeStyle:'short'},F:{dateStyle:'full',timeStyle:'short'}};
 function rel(sec){const d=sec-Date.now()/1000,a=Math.abs(d);const u=[['year',31536000],['month',2592000],['day',86400],['hour',3600],['minute',60],['second',1]].find(x=>a>=x[1])||['second',1];return new Intl.RelativeTimeFormat('en',{numeric:'always'}).format(Math.round(d/u[1]),u[0])}
-function render(){const e=toEpoch(dt.value,tzSel.value);out.innerHTML='';if(e===null){unixEl.textContent='-';return}unixEl.textContent=e;
+function render(){document.querySelectorAll('.zb').forEach(b=>b.classList.toggle('on',b.dataset.tz===tzSel.value));const e=toEpoch(dt.value,tzSel.value);out.innerHTML='';if(e===null){unixEl.textContent='-';return}unixEl.textContent=e;
 for(const k of 'tTdDfFR'){const code=`<t:${e}:${k}>`;const txt=k==='R'?rel(e):new Intl.DateTimeFormat('en-US',styles[k]).format(new Date(e*1000));
 const c=document.createElement('div');c.className='card';const r=document.createElement('div');r.className='row';const cd=document.createElement('code');cd.style.flex='1';cd.textContent=code;
 const b=document.createElement('button');b.textContent='Copy';b.onclick=()=>{navigator.clipboard.writeText(code);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1000)};
